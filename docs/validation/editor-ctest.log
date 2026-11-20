@@ -1,0 +1,63 @@
+Internal ctest changing into directory: /workspace/scratch/f8542ff39916/showcase-work/jsd-editor/build-source
+UpdateCTestConfiguration  from :/workspace/scratch/f8542ff39916/showcase-work/jsd-editor/build-source/DartConfiguration.tcl
+UpdateCTestConfiguration  from :/workspace/scratch/f8542ff39916/showcase-work/jsd-editor/build-source/DartConfiguration.tcl
+Test project /workspace/scratch/f8542ff39916/showcase-work/jsd-editor/build-source
+Constructing a list of tests
+Done constructing a list of tests
+Updating test list for fixtures
+Added 0 tests to meet fixture requirements
+Checking test dependency graph...
+Checking test dependency graph end
+test 1
+    Start 1: editor-core
+
+1: Test command: /workspace/scratch/f8542ff39916/showcase-work/jsd-editor/build-source/jsd-editor-tests
+1: Working Directory: /workspace/scratch/f8542ff39916/showcase-work/jsd-editor/build-source
+1: Test timeout computed to be: 10000000
+1: PASS project model roundtrip
+1: PASS all editable primitives triangulate
+1: PASS all editable primitives triangulate
+1: PASS all editable primitives triangulate
+1: PASS all editable primitives triangulate
+1: PASS all editable primitives triangulate
+1: PASS all editable primitives triangulate
+1: PASS all editable primitives triangulate
+1: PASS region extrusion produces side walls
+1: PASS inset creates face ring
+1: PASS conforming subdivision remains renderable
+1: PASS mirror and weld preserve valid topology
+1: PASS box UV seams retain renderable geometry
+1: PASS concave polygon ear clipping
+1: PASS reparent preserves world pose
+1: PASS parent cycles rejected
+1: PASS undo restores authored transform
+1: PASS redo restores edit
+1: PASS PNG writer is decoded losslessly by engine
+1: PASS project asset bundling and spaces
+1: PASS OBJ / glTF / GLB export and import
+1: PASS OBJ / glTF / GLB export and import
+1: PASS OBJ / glTF / GLB export and import
+1: PASS engine dynamic preview rests on collider
+1: PASS preview leaves authored project untouched
+1: PASS physics baking generates timeline keys
+1: PASS glTF HDR emissive strength roundtrip
+1: PASS glTF clearcoat roundtrip
+1: PASS malformed model import is atomic
+1: PASS selected-only export excludes the rest of the scene
+1: PASS TRS matrix decomposition roundtrip
+1: PASS TRS matrix decomposition roundtrip
+1: PASS TRS matrix decomposition roundtrip
+1: 33 editor checks passed
+1/2 Test #1: editor-core ......................   Passed    0.10 sec
+test 2
+    Start 2: editor-native
+
+2: Test command: /workspace/scratch/f8542ff39916/showcase-work/jsd-editor/build-source/jsd-editor "--offscreen" "--width" "1280" "--height" "800" "--frames" "3" "--validate" "--self-test"
+2: Working Directory: /workspace/scratch/f8542ff39916/showcase-work/jsd-editor/build-source
+2: Test timeout computed to be: 10000000
+2: JSD Studio: 3 frames completed
+2/2 Test #2: editor-native ....................   Passed    1.38 sec
+
+100% tests passed, 0 tests failed out of 2
+
+Total Test time (real) =   1.48 sec

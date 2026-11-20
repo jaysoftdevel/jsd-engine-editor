@@ -1,0 +1,74 @@
+{
+  "date": "2026-11-20",
+  "editor_version": "1.0.0",
+  "platform": "Linux x86_64",
+  "build": "C++20 / GCC / Release",
+  "build_routes": {
+    "clean_sibling_source_build": "passed; bundled engine, SDL, Jolt and UI sources compiled locally",
+    "installed_engine_sdk_build": "passed",
+    "installed_application_from_arbitrary_cwd": "passed; bundled example project and relative textures loaded from installed share tree",
+    "build_test_script": "passed"
+  },
+  "editor_core": {
+    "checks": 33,
+    "passed": 33,
+    "coverage": [
+      "all seven procedural mesh types",
+      "concave polygon triangulation",
+      "extrude, inset, subdivision, mirror, weld, UV seams",
+      "hierarchy reparenting/world pose and cycle rejection",
+      "undo/redo",
+      "PNG encoding/engine decoding",
+      "project texture bundling and filenames with spaces",
+      "OBJ, glTF, GLB import/export",
+      "HDR emission and clearcoat roundtrip",
+      "malformed import atomicity",
+      "selected-only export",
+      "TRS decomposition",
+      "physics contact, authored-state isolation and keyframe baking"
+    ]
+  },
+  "native_preview": {
+    "checks": 20,
+    "passed": 20,
+    "coverage": [
+      "physics changes preview pose",
+      "project save/load",
+      "GLB export/import",
+      "all five qualities at all three complexity choices",
+      "complexity changes native geometry work",
+      "preview leaves authoring state unchanged"
+    ],
+    "OpenGL_3_3": "passed",
+    "framebuffer_embedding": "engine output texture composited in the native docked viewport without CPU pixel copies"
+  },
+  "native_input": {
+    "duplicate_undo_redo": "passed",
+    "typed_numeric_position": "3.5 m",
+    "numeric_undo": "0 m",
+    "numeric_redo": "3.5 m",
+    "route": "SDL-style keyboard, mouse and text events through the same application event path"
+  },
+  "missing_project_texture": "passed; warning and placeholder, editor remains running",
+  "engine_regressions": {
+    "suites": 6,
+    "passed": 6,
+    "coverage": [
+      "SI physics",
+      "runtime/settings/optics",
+      "graphics",
+      "showcase physics",
+      "rover rolling",
+      "showcase native render"
+    ]
+  },
+  "clean": "passed; keeps editor source and authored project while removing generated outputs",
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "limits": [
+    "Software GL validates correctness, not native GPU throughput",
+    "No Windows desktop or hardware-GPU validation",
+    "Scope and supported formats are described in README.md; this is not full Blender/3ds Max feature parity"
+  ],
+  "dependencies": "Pinned bundled source; see THIRD_PARTY.md",
+  "logs": "validation/"
+}

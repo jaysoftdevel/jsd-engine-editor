@@ -1,0 +1,41 @@
+{
+  "complexity": 2,
+  "dirty": false,
+  "editor": "JSD Studio 1.0",
+  "objects": 5,
+  "quality": 2,
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "selected": 1,
+  "selectedName": "Ceramic housing",
+  "selectedPosition": [
+    0.0,
+    1.600000023841858,
+    0.0
+  ],
+  "status": "Ready. Middle mouse: orbit; Shift+middle: pan; wheel: zoom.",
+  "tests": {
+    "complexity selector changes native geometry work": true,
+    "engine physics moves preview body": true,
+    "native GLB export/import": true,
+    "native project save/load": true,
+    "preview never changes authored scene": true,
+    "quality 0 complexity 0": true,
+    "quality 0 complexity 1": true,
+    "quality 0 complexity 2": true,
+    "quality 1 complexity 0": true,
+    "quality 1 complexity 1": true,
+    "quality 1 complexity 2": true,
+    "quality 2 complexity 0": true,
+    "quality 2 complexity 1": true,
+    "quality 2 complexity 2": true,
+    "quality 3 complexity 0": true,
+    "quality 3 complexity 1": true,
+    "quality 3 complexity 2": true,
+    "quality 4 complexity 0": true,
+    "quality 4 complexity 1": true,
+    "quality 4 complexity 2": true
+  },
+  "time": 0.0,
+  "triangles": 2352,
+  "undoSteps": 0
+}

@@ -1,0 +1,20 @@
+{
+  "complexity": 2,
+  "dirty": true,
+  "editor": "JSD Studio 1.0",
+  "objects": 6,
+  "quality": 0,
+  "renderer": "llvmpipe (LLVM 19.1.7, 256 bits)",
+  "selected": 1,
+  "selectedName": "Ceramic housing",
+  "selectedPosition": [
+    0.0,
+    1.600000023841858,
+    0.0
+  ],
+  "status": "Undo",
+  "tests": {},
+  "time": 0.0,
+  "triangles": 1764,
+  "undoSteps": 1
+}

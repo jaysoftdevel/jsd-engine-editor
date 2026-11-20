@@ -1,0 +1,9 @@
+JSD Studio original source
+Copyright (c) 2026 JSD Studio contributors.
+Permission is granted to use, copy, modify, compile, distribute and commercially
+use the original editor source and example assets, provided this notice remains.
+This software is supplied without warranty of any kind.
+
+Third-party components retain their own licenses; see docs/THIRD_PARTY.md and
+third_party/imgui/LICENSE.txt, third_party/imguizmo/LICENSE and
+third_party/json/LICENSE.MIT. The neighboring engine retains its own licenses.
