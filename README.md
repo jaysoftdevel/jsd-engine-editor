@@ -1,14 +1,14 @@
-# JSD Studio 1.0
+# JSD Studio 1.1.2
 
-A standalone native C++ 3D object/scene editor. Put `jsd-editor` next to `3d-engine` (or `jsd-game-engine`). It links the engine for preview rendering, asset decoding and SI rigid-body simulation; the editor is a separate project, not an engine example or a web application.
+A standalone native C++ 3D object/scene editor. Put `jsd-engine-editor` next to `3d-engine` (or `jsd-game-engine`). It links the engine for preview rendering, asset decoding and SI rigid-body simulation; the editor is a separate project, not an engine example or a web application.
 
 ```text
 workspace/
   3d-engine/
-  jsd-editor/
+  jsd-engine-editor/
 ```
 
-From `jsd-editor`:
+From `jsd-engine-editor`:
 
 ```bash
 ../3d-engine/install_deps.sh  # compiler, CMake and desktop GL/window dependencies, if needed
@@ -19,7 +19,15 @@ From `jsd-editor`:
 
 Use the engine with the preceding SI physics update and this package's output-framebuffer changes. All editor/engine/SDL/Jolt/UI dependencies are bundled source; builds do not fetch packages from the internet. Desktop Linux requires an OpenGL 3.3+ driver. `JSD_HEADLESS_ONLY=ON` enables software EGL validation where desktop development headers are unavailable; it is not the normal desktop build.
 
-`JSD_ENGINE_SOURCE_DIR` selects another source path. An existing **rebuilt** engine SDK can be used with `./build.sh release -DJSD_EDITOR_USE_INSTALLED_ENGINE=ON -DCMAKE_PREFIX_PATH=/path/to/engine-sdk`. The default builds the sibling engine directly in the editor's build tree. Build/run from arbitrary working directories is supported. `./build.sh clean` removes editor outputs and keeps source and authored projects. CMake 3.20+, a C++20 compiler and the engine's existing platform dependencies are required.
+`JSD_ENGINE_SOURCE_DIR` selects another source path. An existing **rebuilt** engine SDK can be used with `./build.sh release -DJSD_EDITOR_USE_INSTALLED_ENGINE=ON -DCMAKE_PREFIX_PATH=/path/to/engine-sdk`. The default builds the sibling engine directly in the editor's build tree. Build/run from arbitrary working directories is supported. `./build.sh clean` removes editor outputs and keeps source and authored projects. CMake 3.21+, a C++20 compiler and the engine's existing platform dependencies are required.
+
+## Preferences and camera navigation
+
+Open **Edit > Preferences...** to set UI scale (75–200%) and camera pan sensitivity. Text and controls resize live; **Save preferences** persists the settings, while **Cancel** restores the previous values. Right-drag the 3D viewport to move the camera; middle drag or Alt-left drag orbits, and the wheel zooms. These controls also work in the terrain workspace. Navigating from scene-camera preview switches to a free camera and leaves the authored camera unchanged. [Details](docs/PREFERENCES_AND_NAVIGATION.md).
+
+## Showcase and terrain
+
+Open **File > Open engine showcase** or `../3d-engine/projects/sundog/sundog.jsdproject`. Every recorded showcase element is editable, including source mesh parts, effects, HUD, audio, lights and mission/camera tracks. **Terrain tools** opens the dedicated terrain workspace for sculpting, smoothing, flattening, tint painting and heightmap import/export. [Usage and limitations](docs/PROJECTS.md).
 
 ## Workspace
 
@@ -34,7 +42,7 @@ Use the engine with the preceding SI physics update and this package's output-fr
 
 ## Files and interchange
 
-Save `.jsdscene` projects to retain editable polygons, hierarchy, PBR materials, motion settings/keys, camera/light settings and physical properties. Geometry is embedded in the project. Save copies referenced textures to a neighboring `<project>.assets` directory and writes relative references, so move that directory together with the project. Project writes use a temporary file and rename. Use File → Save/Save as; asterisk marks unsaved edits. File dialogs confirm replacing a file or discarding edits.
+Save `.jsdproject` projects to retain editable polygons, hierarchy, PBR materials, motion settings/keys, camera/light settings and physical properties. Editable geometry is embedded; shared meshes and captured motion use bundled native asset files. Save copies referenced textures to a neighboring `<project>.assets` directory and writes relative references, so move that directory together with the project. Project writes use a temporary file and rename. Use File → Save/Save as; asterisk marks unsaved edits. File dialogs confirm replacing a file or discarding edits.
 
 Import **OBJ + MTL**, **glTF 2.0** or **GLB** from File → Import, the asset browser or OS file drop. Export the scene or selected objects to the same formats. OBJ exports accompanying MTL/PNG assets and world-space geometry. glTF/GLB retain hierarchy, PBR textures, point/spot lights, cameras and transform animation; procedural movement is sampled at the scene's export FPS. glTF is self-contained with embedded buffers/images; GLB uses binary buffers. Render a preview to PNG or PPM from File → Capture preview.
 
@@ -45,7 +53,7 @@ Projects retain editor-only physics, procedural behaviors and modifiers. Model i
 | Control | Action |
 | --- | --- |
 | Middle drag / Alt-left drag | Orbit |
-| Shift-middle drag | Pan |
+| Right drag / Shift-middle drag | Pan camera |
 | Wheel | Dolly/zoom |
 | Left click / Ctrl-click | Select / extend selection |
 | W / E / S | Move / rotate / scale gizmo |
@@ -61,19 +69,19 @@ Keyboard shortcuts are suspended during text entry. `Ctrl` also enables gizmo sn
 
 ## Scope and limits
 
-This is an engine-focused polygon/object editor with working modeling, material, animation and preview tools. It does not reproduce Blender/3ds Max's entire feature set: no sculpt/paint brushes, rig/skin authoring, CAD booleans, FBX/3DS/Draco, path-traced final renderer or video encoder. Skeletal glTF is baked at bind pose on import with a warning; non-skeletal node animation imports the first clip. Export samples editor motion; the project preserves original step/smooth key settings. Conforming subdivision retains the shape; it is not a Catmull-Clark surface modifier. Triplanar projection is an engine preview mapping; standard model export uses explicit UVs, so project UVs before exporting textured models. An additive material exports as standard alpha blend. Unsupported source extensions and texture transforms may require conversion in another model tool.
+This is an engine-focused polygon/object editor with working modeling, material, animation and preview tools. It does not reproduce Blender/3ds Max's entire feature set: no character sculpting, rig/skin authoring, CAD booleans, FBX/3DS/Draco, path-traced final renderer or video encoder. Skeletal glTF is baked at bind pose on import with a warning; non-skeletal node animation imports the first clip. Export samples editor motion; the project preserves original step/smooth key settings. Conforming subdivision retains the shape; it is not a Catmull-Clark surface modifier. Triplanar projection is an engine preview mapping; standard model export uses explicit UVs, so project UVs before exporting textured models. An additive material exports as standard alpha blend. Unsupported source extensions and texture transforms may require conversion in another model tool.
 
-Preview physics uses fitted primitive proxies, not polygon collision meshes; static/kinematic/dynamic settings mirror the engine layer. Changing scale during a physics run does not resize its collider; restart preview after changing authored geometry/scale. Complex nonuniform parent transforms that require shear are rejected. Local lights use the engine's physical falloff; they do not add local shadow maps. Mirror/subdivision evaluation is bounded to keep modeling responsive. Edge IDs support up to 65,535 base vertices; vertex/face selection supports larger meshes. Default limits are 10,000 objects, two million editable scene vertices and three subdivision levels; an individual evaluated mesh can reach its safety budget earlier. Large documents require more memory for undo (bounded to 64 snapshots/64 MiB plus the current gesture).
+Preview physics uses fitted primitive proxies, not polygon collision meshes; static/kinematic/dynamic settings mirror the engine layer. Changing scale during a physics run does not resize its collider; restart preview after changing authored geometry/scale. Complex nonuniform parent transforms that require shear are rejected. Local lights use the engine's physical falloff; they do not add local shadow maps. Mirror/subdivision evaluation is bounded to keep modeling responsive. Edge IDs support up to 65,535 base vertices; vertex/face selection supports larger meshes. Default limits are 10,000 objects, eight million unique editable scene vertices and three subdivision levels; an individual evaluated mesh can reach its safety budget earlier. Large documents require more memory for undo (bounded to 64 snapshots/64 MiB plus the current gesture).
 
 See [validation](docs/VALIDATION.json), [architecture](docs/ARCHITECTURE.md) and [dependencies](docs/THIRD_PARTY.md). Validation here uses Linux/Mesa software GL; desktop GPU performance and Windows binaries are not claimed.
 
 ## CLI / repeatable checks
 
 ```bash
-./run.sh --project scene.jsdscene
+./run.sh --project scene.jsdproject
 ./run.sh --offscreen --frames 3 --width 1600 --height 1000 --capture editor.png --validate
 ./run.sh --offscreen --self-test --frames 3 --report results.json
-./run.sh --project scene.jsdscene --offscreen --time 2 --quality max --complexity 2 --frames 2
+./run.sh --project scene.jsdproject --offscreen --time 2 --quality max --complexity 2 --frames 2
 ```
 
-Use `--save path.jsdscene` / `--export model.glb` for a reproducible export of a loaded project. `--help` lists all flags. CPU-only editor tests and the native UI/engine preview smoke check are registered with CTest.
+Use `--save path.jsdproject` / `--export model.glb` for a reproducible export of a loaded project. `--help` lists all flags. CPU-only editor tests and the native UI/engine preview smoke check are registered with CTest.

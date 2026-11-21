@@ -1,3 +1,7 @@
+# Shared project core (1.1)
+
+Document, mesh tools, model interchange, portable asset storage, terrain and preview simulation now live in the engine under `jsd::project`. `studio-core` is an interface target linking the engine; studio headers retain source aliases for existing editor code. Both editor preview and standalone engine project player call `ProjectRenderer`. ImGui and the terrain editing UI remain exclusively in the editor.
+
 # Editor / engine boundary
 
 `jsd-editor` is a sibling CMake project. `studio-core` owns authoring data, polygon tools, project persistence, interchange and preview simulation. `jsd-editor` adds a Dear ImGui docking interface and ImGuizmo transforms. It links public `JSD::GameEngine`; no game/showcase implementation is copied into the editor.
