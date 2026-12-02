@@ -32,7 +32,7 @@ def fixture(root, pid, ver, marked=True):
             write(root / rel, f'inline constexpr const char *Version = "{ver}";\n')
         write(root / 'src/runtime/runtime.cpp', f'const char *jsd_game_engine_version() {{ return "{ver}"; }}\n')
     else:
-        meta['requires'] = {'engine': {'min_version': '0.5.3', 'max_version_exclusive': '0.6.0', 'api_version': 1}}
+        meta['requires'] = {'engine': {'min_version': '0.5.60', 'max_version_exclusive': '0.6.0', 'api_version': 1}}
     if marked:
         write(root / 'JSD_PROJECT.json', json.dumps(meta))
     write(root / 'build.sh', 'base build\n')
@@ -56,7 +56,7 @@ class Guards(unittest.TestCase):
         self.package = self.root / 'update'
         self.package.mkdir()
         components = []
-        for pid, base, ver in [('jsd.engine', self.engine, '0.5.3'), ('jsd.editor', self.editor, '1.1.1')]:
+        for pid, base, ver in [('jsd.engine', self.engine, '0.5.60'), ('jsd.editor', self.editor, '1.1.1')]:
             target = self.package / 'files' / pid
             fixture(target, pid, ver)
             write(target / 'build.sh', 'guarded build\n')
@@ -86,7 +86,7 @@ class Guards(unittest.TestCase):
     def test_engine_only_without_editor(self):
         shutil.rmtree(self.editor)
         update.apply(self.package, {'jsd.engine': self.engine})
-        self.assertEqual(guard.source(self.engine, 'jsd.engine')['version'], '0.5.3')
+        self.assertEqual(guard.source(self.engine, 'jsd.engine')['version'], '0.5.60')
         self.assertFalse(self.editor.exists())
 
     def test_editor_only_preserves_engine(self):
@@ -116,7 +116,7 @@ class Guards(unittest.TestCase):
         self.rejected({'jsd.engine': self.engine})
 
     def test_same_version_partial_rejected(self):
-        fixture(self.engine, 'jsd.engine', '0.5.3')
+        fixture(self.engine, 'jsd.engine', '0.5.60')
         self.rejected({'jsd.engine': self.engine})
 
     def test_fully_applied_is_noop(self):
@@ -155,7 +155,7 @@ class Guards(unittest.TestCase):
 
     def test_mixed_identity(self):
         fixture(self.engine, 'jsd.engine', '0.5.2', True)
-        meta = guard.read_json(self.engine / 'JSD_PROJECT.json');meta['version'] = '0.5.3'
+        meta = guard.read_json(self.engine / 'JSD_PROJECT.json');meta['version'] = '0.5.60'
         write(self.engine / 'JSD_PROJECT.json', json.dumps(meta))
         self.rejected({'jsd.engine': self.engine})
 
@@ -196,32 +196,32 @@ class Guards(unittest.TestCase):
         out = self.engine / 'build/release'
         write(out / 'CMakeCache.txt', f'CMAKE_HOME_DIRECTORY:INTERNAL={self.editor}\nCMAKE_PROJECT_NAME:STATIC=JSDStudio\n')
         with patch.object(build.subprocess, 'run') as run:
-            with self.assertRaises(guard.GuardError):build.run(self.engine, 'jsd.engine', '0.5.3', [])
+            with self.assertRaises(guard.GuardError):build.run(self.engine, 'jsd.engine', '0.5.60', [])
             run.assert_not_called()
 
     def test_future_build_cache(self):
         self.updated();out = self.engine / 'build/release'
         write(out / 'CMakeCache.txt', f'CMAKE_HOME_DIRECTORY:INTERNAL={self.engine}\nCMAKE_PROJECT_NAME:STATIC=JSDGameEngine\nCMAKE_PROJECT_VERSION:STATIC=0.6.0\n')
-        with self.assertRaises(guard.GuardError):build.preflight(self.engine, 'jsd.engine', '0.5.3', [], {})
+        with self.assertRaises(guard.GuardError):build.preflight(self.engine, 'jsd.engine', '0.5.60', [], {})
 
     def test_bad_prefix_before_tools(self):
         self.updated()
         with patch.dict(os.environ, {'JSD_INSTALL_PREFIX': str(self.editor)}), patch.object(build.subprocess, 'run') as run:
-            with self.assertRaises(guard.GuardError):build.run(self.engine, 'jsd.engine', '0.5.3', [])
+            with self.assertRaises(guard.GuardError):build.run(self.engine, 'jsd.engine', '0.5.60', [])
             run.assert_not_called()
 
     def test_redirecting_option_before_tools(self):
         self.updated()
         for arg in ('-B/other', '-DCMAKE_INSTALL_PREFIX=/other', '-DCMAKE_HOME_DIRECTORY=/other'):
             with patch.object(build.subprocess, 'run') as run:
-                with self.assertRaises(guard.GuardError):build.run(self.engine, 'jsd.engine', '0.5.3', ['release', arg])
+                with self.assertRaises(guard.GuardError):build.run(self.engine, 'jsd.engine', '0.5.60', ['release', arg])
                 run.assert_not_called()
 
     def test_clean_all_preflight_no_delete(self):
         self.updated();write(self.engine / 'build/sentinel', 'keep')
         before = tree(self.engine)
         with patch.dict(os.environ, {'JSD_BUILD_DIR': str(self.editor)}):
-            with self.assertRaises(guard.GuardError):build.run(self.engine, 'jsd.engine', '0.5.3', ['clean'])
+            with self.assertRaises(guard.GuardError):build.run(self.engine, 'jsd.engine', '0.5.60', ['clean'])
         self.assertEqual(before, tree(self.engine))
 
     def test_clean_preserves_sources_and_unrelated_outputs(self):
@@ -229,7 +229,7 @@ class Guards(unittest.TestCase):
         write(self.engine / 'lib/other.a', 'keep');write(self.engine / 'lib/libjsd-game-engine.a', 'remove')
         write(self.engine / 'lib/libJolt.a', 'remove');write(self.engine / 'include/SDL2/SDL.h', 'remove');write(self.engine / 'include/Jolt/Jolt.h', 'remove')
         before = (self.engine / 'include/jsd/engine.hpp').read_bytes()
-        build.run(self.engine, 'jsd.engine', '0.5.3', ['clean'])
+        build.run(self.engine, 'jsd.engine', '0.5.60', ['clean'])
         self.assertFalse((self.engine / 'build').exists());self.assertFalse((self.engine / 'prebuilds').exists())
         self.assertTrue((self.engine / 'lib/other.a').exists());self.assertFalse((self.engine / 'lib/libjsd-game-engine.a').exists())
         self.assertEqual(before, (self.engine / 'include/jsd/engine.hpp').read_bytes())
@@ -238,18 +238,18 @@ class Guards(unittest.TestCase):
     def test_editor_dependency_api_and_version(self):
         self.updated()
         editor = guard.source(self.editor, 'jsd.editor')
-        for ver, api in [('0.5.2', 1), ('0.6.0', 1), ('0.5.3', 2)]:
+        for ver, api in [('0.5.2', 1), ('0.6.0', 1), ('0.5.60', 2)]:
             with self.assertRaises(guard.GuardError):guard.compatible(dict(project_id='jsd.engine', version=ver, api_version=api), editor)
-        guard.compatible(dict(project_id='jsd.engine', version='0.5.9', api_version=1), editor)
+        guard.compatible(dict(project_id='jsd.engine', version='0.5.60', api_version=1), editor)
 
     def test_unmarked_and_corrupt_sdk(self):
         self.updated();prefix = self.root / 'sdk';config = prefix / 'lib/cmake/JSDGameEngine'
         config.mkdir(parents=True)
         with self.assertRaises(guard.GuardError):guard.sdk(config)
-        for rel in ('include/jsd/engine.hpp', 'include/frontier/renderer.hpp', 'lib/cmake/JSDGameEngine/JSDGameEngineConfig.cmake', 'lib/cmake/JSDGameEngine/JSDGameEngineConfigVersion.cmake', 'lib/libjsd-game-engine.so.0.5.3'):
+        for rel in ('include/jsd/engine.hpp', 'include/frontier/renderer.hpp', 'lib/cmake/JSDGameEngine/JSDGameEngineConfig.cmake', 'lib/cmake/JSDGameEngine/JSDGameEngineConfigVersion.cmake', 'lib/libjsd-game-engine.so.0.5.60'):
             write(prefix / rel, 'sdk file')
         meta = dict(guard.source(self.engine, 'jsd.engine'), format='jsd-install', kind='sdk', files={p.relative_to(prefix).as_posix(): guard.digest(p) for p in prefix.rglob('*') if p.is_file()})
-        meta['symlinks'] = {'lib/libjsd-game-engine.so': 'libjsd-game-engine.so.0', 'lib/libjsd-game-engine.so.0': 'libjsd-game-engine.so.0.5.3'}
+        meta['symlinks'] = {'lib/libjsd-game-engine.so': 'libjsd-game-engine.so.0', 'lib/libjsd-game-engine.so.0': 'libjsd-game-engine.so.0.5.60'}
         for rel, target in meta['symlinks'].items():(prefix / rel).symlink_to(target)
         write(prefix / 'share/jsd-game-engine/INSTALL.json', json.dumps(meta));guard.sdk(config)
         write(prefix / 'include/jsd/engine.hpp', 'corrupt')
@@ -263,19 +263,19 @@ class Guards(unittest.TestCase):
     def test_output_symlink_escape(self):
         self.updated();(self.engine / 'lib').mkdir()
         (self.engine / 'lib/cmake').symlink_to(self.editor, target_is_directory=True)
-        with self.assertRaises(guard.GuardError):build.preflight(self.engine, 'jsd.engine', '0.5.3', [], {})
+        with self.assertRaises(guard.GuardError):build.preflight(self.engine, 'jsd.engine', '0.5.60', [], {})
 
     def test_clean_foreign_nested_cache(self):
         self.updated()
         write(self.engine / 'build/foreign/CMakeCache.txt', f'CMAKE_HOME_DIRECTORY:INTERNAL={self.editor}\nCMAKE_PROJECT_NAME:STATIC=JSDStudio\n')
         before = tree(self.engine)
-        with self.assertRaises(guard.GuardError):build.run(self.engine, 'jsd.engine', '0.5.3', ['clean'])
+        with self.assertRaises(guard.GuardError):build.run(self.engine, 'jsd.engine', '0.5.60', ['clean'])
         self.assertEqual(before, tree(self.engine))
 
     def test_destdir_rejected_before_tools(self):
         self.updated()
         with patch.dict(os.environ, {'DESTDIR': str(self.root / 'foreign')}), patch.object(build.subprocess, 'run') as run:
-            with self.assertRaises(guard.GuardError):build.run(self.engine, 'jsd.engine', '0.5.3', [])
+            with self.assertRaises(guard.GuardError):build.run(self.engine, 'jsd.engine', '0.5.60', [])
             run.assert_not_called()
 
     def test_direct_cmake_wrong_version_before_project(self):
@@ -285,7 +285,7 @@ class Guards(unittest.TestCase):
             (self.engine / 'tools').mkdir(exist_ok=True);shutil.copy2(tools / name, self.engine / 'tools' / name)
         helper = Path(__file__).resolve().parents[1] / 'cmake/ProjectGuards.cmake'
         (self.engine / 'cmake').mkdir();shutil.copy2(helper, self.engine / 'cmake/ProjectGuards.cmake')
-        write(self.engine / 'CMakeLists.txt', 'cmake_minimum_required(VERSION 3.21)\ninclude(cmake/ProjectGuards.cmake)\njsd_guard_project(jsd.engine 0.5.9)\nproject(JSDGameEngine VERSION 0.5.3 LANGUAGES NONE)\nfile(WRITE "${CMAKE_BINARY_DIR}/reached-project" "bad")\n')
+        write(self.engine / 'CMakeLists.txt', 'cmake_minimum_required(VERSION 3.21)\ninclude(cmake/ProjectGuards.cmake)\njsd_guard_project(jsd.engine 0.5.9)\nproject(JSDGameEngine VERSION 0.5.60 LANGUAGES NONE)\nfile(WRITE "${CMAKE_BINARY_DIR}/reached-project" "bad")\n')
         cmake = os.environ.get('CMAKE', 'cmake')
         result = subprocess.run([cmake, '-S', str(self.engine), '-B', str(self.engine / 'build/direct')], capture_output=True, text=True)
         self.assertNotEqual(result.returncode, 0)
@@ -296,21 +296,21 @@ class Guards(unittest.TestCase):
         self.updated()
         import make_update
         future = self.root / 'future'
-        fixture(future, 'jsd.engine', '0.5.4')
+        fixture(future, 'jsd.engine', '0.5.61')
         write(future / 'build.sh', 'future build\n')
         out = self.root / 'future-update';out.mkdir()
         component = make_update.component(self.engine, future, 'jsd.engine', out)
         write(out / 'manifest.json', json.dumps(dict(format='jsd-update', schema=2, package_id='future-test', components=[component])))
         update.manifest(out)
         update.apply(out, {'jsd.engine': self.engine})
-        self.assertEqual(guard.source(self.engine, 'jsd.engine')['version'], '0.5.4')
+        self.assertEqual(guard.source(self.engine, 'jsd.engine')['version'], '0.5.61')
 
 
     def test_cmake_tool_version_before_dependency_setup(self):
         self.updated()
         response = subprocess.CompletedProcess(['cmake', '--version'], 0, 'cmake version 3.20.0\n', '')
         with patch.object(build.shutil, 'which', return_value='/fake/cmake'), patch.object(build.subprocess, 'run', return_value=response) as run:
-            with self.assertRaises(guard.GuardError):build.run(self.engine, 'jsd.engine', '0.5.3', ['release'])
+            with self.assertRaises(guard.GuardError):build.run(self.engine, 'jsd.engine', '0.5.60', ['release'])
             self.assertEqual(run.call_count, 1)
             self.assertEqual(run.call_args.args[0][-1], '--version')
 

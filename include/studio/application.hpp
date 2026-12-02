@@ -17,7 +17,7 @@ class Application {
  int cameraDragButton=-1;bool cameraDragPan=false;
  float px(float value)const{return value*preferences.uiScale;}
  void preferencesView();void openPreferences();void navigation();void cancelPreferences();
- std::map<std::string,bool> testResults;std::filesystem::path settingsPath;
+ std::map<std::string,bool> testResults;std::filesystem::path settingsPath;std::string settingsFilename;
  uint64_t validatedRevision=0;std::string frameBefore;std::optional<Document> rollback;bool autoKey=false,exportSelection=false;
  bool terrainWorkspace=false,terrainStroke=false,wasTerrainWorkspace=false;int terrainBrush=0;float brushRadius=8,brushStrength=2,flattenHeight=0,heightMin=-20,heightMax=80;Color brushColor{.7f,.45f,.25f,1};unsigned terrainMap=0;uint64_t terrainMapRevision=0;
  void terrainView();void componentsView();void terrainFiles(const std::filesystem::path&);void uvEditor();void menu();void hierarchy();void inspector();void modeling();void materials();void movement();void physics();void lighting();void scene();void timeline();void assets();void viewport();void dialogs();void shortcuts();

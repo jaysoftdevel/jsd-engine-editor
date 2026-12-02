@@ -43,7 +43,12 @@ def preflight(root, project_id, expected, args, env):
     require(not clean or not args, 'clean accepts no additional options')
     opts = definitions(args)
     engine = project_id == 'jsd.engine'
-    build = Path(env.get('JSD_BUILD_DIR' if engine else 'JSD_EDITOR_BUILD_DIR', str(root / 'build' / mode.lower()) if engine else str(root / 'build'))).absolute()
+    default = root / 'build'
+    if engine:
+        default /= mode.lower()
+    elif os.name == 'nt':
+        default /= 'win'
+    build = Path(env.get('JSD_BUILD_DIR' if engine else 'JSD_EDITOR_BUILD_DIR') or default).absolute()
     prefix = Path(env.get('JSD_INSTALL_PREFIX' if engine else 'JSD_EDITOR_INSTALL_PREFIX', str(root))).absolute()
     install_prefix(root, prefix, meta)
     if clean:
@@ -119,26 +124,61 @@ def run(root, project_id, expected, args):
             print(f"Cleaned {project_id} {meta['version']}; source files preserved")
             return
         env['JSD_HEADLESS_ONLY'] = opts.get('JSD_HEADLESS_ONLY', env.get('JSD_HEADLESS_ONLY', 'OFF'))
-        cmake = env.get('CMAKE', 'cmake')
-        require(shutil.which(cmake), f'CMake 3.21+ required: {cmake}')
-        probe = subprocess.run([cmake, '--version'], check=True, capture_output=True, text=True, env=env)
-        match = re.search(r'cmake version (\d+)\.(\d+)\.(\d+)', probe.stdout)
-        require(match and tuple(map(int, match.groups())) >= (3, 21, 0), 'CMake 3.21+ is required; dependency installation/build did not run')
-        if project_id == 'jsd.engine':
-            # Dependency installation occurs only after every target/path/version gate.
-            subprocess.run(['bash', '-c', 'source "$1/cmake/build-common.sh"; jsd_engine_root="$1"; jsd_require_tools', 'jsd-build', str(root)], check=True, env=env)
+        cached = cache_values(build)
+        requested = env.get('CMAKE')
+        windows = os.name == 'nt'
+        tool_options = []
+        engine_tree = opts.get('JSD_ENGINE_SOURCE_DIR')
+        report_class = None
+        if engine_tree:
+            sys.path.insert(0, str(Path(engine_tree) / 'tools'))
+            from build_report import BuildReport
+            report_class = BuildReport
+        if windows:
+            require(engine_tree, 'Pass the JSD source with -DJSD_ENGINE_SOURCE_DIR for the Windows Studio build')
+            from build_windows import select_toolchain
+            generator = cached.get('CMAKE_GENERATOR') or env.get('CMAKE_GENERATOR')
+            cmake_path = (shutil.which(requested) or requested) if requested else None
+            cmake, generator, instance = select_toolchain(cmake_path, generator)
+            require(generator.startswith('Visual Studio '), 'Select a Visual Studio generator for the Windows Studio build')
+            require(cached.get('CMAKE_GENERATOR_PLATFORM', 'x64') == 'x64', 'Studio needs an x64 build directory')
+            tool_options = ['-G', generator, '-A', 'x64']
+            if instance:
+                tool_options.append('-DCMAKE_GENERATOR_INSTANCE:PATH=' + instance)
+        else:
+            cmake = shutil.which(requested or 'cmake')
+            require(cmake, f'CMake 3.21+ required: {requested or "cmake"}')
+            probe = subprocess.run([cmake, '--version'], check=True, capture_output=True, text=True, env=env)
+            match = re.search(r'cmake version (\d+)\.(\d+)\.(\d+)', probe.stdout)
+            require(match and tuple(map(int, match.groups())) >= (3, 21, 0), 'CMake 3.21+ is required')
         selected_mode = args[0] if args and args[0].lower() in ('debug', 'release') else env.get('JSD_BUILD_TYPE', 'Release')
         build_type = 'Debug' if selected_mode.lower() == 'debug' else 'Release'
         opts.setdefault('JSD_HEADLESS_ONLY', env.get('JSD_HEADLESS_ONLY', 'OFF'))
-        command = [cmake, '-S', str(root), '-B', str(build), '-DCMAKE_BUILD_TYPE=' + build_type, '-DCMAKE_INSTALL_PREFIX=' + str(prefix), '-DCMAKE_INSTALL_LIBDIR=lib']
-        command += ['-D' + key + '=' + value for key, value in opts.items()]
-        print(f"Building {project_id} {meta['version']} ({build_type})", flush=True)
-        subprocess.run(command, check=True, env=env)
+        command = [cmake, '-S', str(root), '-B', str(build), '-DCMAKE_BUILD_TYPE=' + build_type,
+                   '-DCMAKE_INSTALL_PREFIX=' + str(prefix), '-DCMAKE_INSTALL_LIBDIR=lib',
+                   '-DJSD_GUARD_PYTHON:FILEPATH=' + sys.executable, *tool_options]
+        command.extend('-D' + key + '=' + value for key, value in opts.items())
         jobs = env.get('JSD_BUILD_JOBS', '4')
         require(jobs.isdigit() and int(jobs) > 0, 'JSD_BUILD_JOBS must be a positive integer')
-        subprocess.run([cmake, '--build', str(build), '--parallel', jobs], check=True, env=env)
+        compile_args = [cmake, '--build', str(build), '--config', build_type,
+                        '--parallel', jobs]
+        if project_id == 'jsd.editor':
+            compile_args.extend(['--target', 'jsd-editor'])
+        if windows:
+            compile_args.extend(['--', '/nologo', '/verbosity:normal'])
+        print(f"Building {project_id} {meta['version']} ({build_type})", flush=True)
+        if report_class:
+            from project_guard import record_build
+            record_build(root, build, meta)
+            with report_class(cmake, build, build_type, f"JSD Studio v{meta['version']}", env) as report:
+                report.run('Configure', command)
+                report.run('Build', compile_args)
+        else:
+            subprocess.run(command, check=True, env=env)
+            subprocess.run(compile_args, check=True, env=env)
         if project_id == 'jsd.engine':
-            subprocess.run([cmake, '--install', str(build), '--prefix', str(prefix)], check=True, env=env)
+            subprocess.run([cmake, '--install', str(build), '--prefix', str(prefix),
+                            '--config', build_type], check=True, env=env)
         if project_id == 'jsd.editor' and 'JSDGameEngine_DIR' in opts:
             compatible(sdk(opts['JSDGameEngine_DIR']), meta)
         print(f"Built {project_id} {meta['version']} in {build}")

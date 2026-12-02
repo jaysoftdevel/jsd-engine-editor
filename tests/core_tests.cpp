@@ -6,6 +6,31 @@
 int main(){using namespace studio;int count=0;auto check=[&](bool ok,const char*name){if(!ok)throw std::runtime_error(name);++count;std::cout<<"PASS "<<name<<'\n';};try{
  auto d=Document::example();d.validate();auto j=d.json();auto copy=Document::fromJson(j);check(copy.json()==j,"project model roundtrip");
  for(int i=0;i<7;i++){auto m=primitive(i);validate(m);check(!triangles(m).empty(),"all editable primitives triangulate");}
+ {
+  const gfx::Vertex a{{0,0,0},{0,0,1},{.2f,.4f,.6f,1},0,0};
+  const gfx::Vertex b{{1,0,0},{0,0,1},{},1,0};
+  const gfx::Vertex c{{0,1,0},{0,0,1},{},0,1};
+  auto seam=a;seam.u=.5f;seam.n={0,1,0};
+  const std::array input{a,b,c,seam,b,c,a,a,a};
+  auto model=fromRenderTriangles(input);
+  validate(model);
+  const auto output=triangles(model).at(0);
+  check(model.vertices.size()==4&&model.faces.size()==2&&output.size()==6,
+       "render triangles deduplicate vertices and ignore degenerate triangles");
+  check(output[0].c.b==.6f&&output[3].u==.5f&&output[3].n.y==1,
+       "authored colours, normals and UV seams survive mesh conversion");
+  Document vehicle;vehicle.materials.push_back(Surface{});
+  const auto assembly=vehicle.add(Kind::Empty,"Engine");
+  const auto part=vehicle.add(Kind::Mesh,"Engine cover",std::move(model));
+  vehicle.find(part)->parent=assembly;
+  const Ray ray{{.25f,.25f,1},{0,0,-1}};
+  check(pick(vehicle,vehicle.world(),ray)->object==part,"pick a native triangle mesh");
+  vehicle.find(assembly)->visible=false;
+  check(!pick(vehicle,vehicle.world(),ray),"picking ignores hidden assemblies");
+  vehicle.find(assembly)->visible=true;
+  vehicle.find(assembly)->components["visibility"]=Json::array({{1.f,false}});
+  check(!pick(vehicle,vehicle.world(),ray,2.f),"picking uses preview visibility time");
+ }
  auto box=primitive(0);auto before=box.faces.size();std::vector<unsigned>face{4};extrude(box,face,.5f);validate(box);check(box.faces.size()==before+4,"region extrusion produces side walls");inset(box,face,.2f);validate(box);check(box.faces.size()>10,"inset creates face ring");subdivide(box);validate(box);check(!triangles(box).empty(),"conforming subdivision remains renderable");mirror(box,0);validate(box);weld(box);validate(box);check(!box.faces.empty(),"mirror and weld preserve valid topology");projectUV(box,3);validate(box);check(!triangles(box).empty(),"box UV seams retain renderable geometry");
  Mesh concave;for(auto p:std::vector<V3>{{0,0,0},{2,0,0},{2,2,0},{1,1,0},{0,2,0}})concave.vertices.push_back({p});concave.faces={{{0,1,2,3,4},0}};check(triangulate(concave,concave.faces[0]).size()==3,"concave polygon ear clipping");
  auto id=d.objects[0].id;auto child=d.add(Kind::Empty,"Child");d.find(child)->transform.position={2,3,4};auto w=d.world().at(child);d.reparent(child,id);check(rf::distance(rf::transformPoint(d.world().at(child),{}),rf::transformPoint(w,{}))<1e-4f,"reparent preserves world pose");bool rejected=false;try{d.reparent(id,child);}catch(...){rejected=true;}check(rejected,"parent cycles rejected");

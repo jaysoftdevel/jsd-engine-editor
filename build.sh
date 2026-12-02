@@ -1,4 +1,4 @@
 #!/usr/bin/env bash
 set -euo pipefail
 project_root=$(cd -- "$(dirname -- "$0")" && pwd -P)
-exec python3 "$project_root/tools/build_project.py" --root "$project_root" --project jsd.editor --expected 1.1.2 -- "$@"
+exec python3 "$project_root/tools/build_project.py" --root "$project_root" --project jsd.editor --expected 1.3.3 -- "$@"

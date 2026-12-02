@@ -1,8 +1,8 @@
 # Build and update version checks
 
-Engine 0.5.3 and editor 1.1.1 are independent source projects. Each owns its
+Engine 0.5.60 and editor 1.1.1 are independent source projects. Each owns its
 `JSD_PROJECT.json`, build scripts, CMake guards and update tools. The editor
-accepts engine API 1, versions >= 0.5.3 and < 0.6.0; subsequent compatible engine
+accepts engine API 1, versions >= 0.5.60 and < 0.6.0; subsequent compatible engine
 patches do not require editor changes.
 
 ## Builds

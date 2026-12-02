@@ -2,15 +2,19 @@
 """Project/version, output ownership and installed SDK checks (Python standard library)."""
 import argparse
 import contextlib
-import fcntl
 import hashlib
 import json
 import os
+if os.name == "nt":
+    import msvcrt
+else:
+    import fcntl
 from pathlib import Path
 import re
+import stat
 import sys
 
-PROJECTS = {'jsd.engine': 'JSDGameEngine', 'jsd.editor': 'JSDStudio'}
+PROJECTS = {'jsd.engine': 'JSDGameEngine', 'jsd.editor': 'JSDStudio', 'apex.relay': 'ApexRelay'}
 class GuardError(RuntimeError):
     pass
 
@@ -23,7 +27,7 @@ def digest(path):
 
 def read_json(path):
     try:
-        return json.loads(Path(path).read_text())
+        return json.loads(Path(path).read_text(encoding='utf-8'))
     except (OSError, ValueError) as error:
         raise GuardError(f'Invalid or missing metadata {path}: {error}') from error
 
@@ -32,13 +36,30 @@ def version(value):
     return tuple(map(int, value.split('.')))
 
 def cmake_identity(root):
-    text = (Path(root) / 'CMakeLists.txt').read_text()
+    text = (Path(root) / 'CMakeLists.txt').read_text(encoding='utf-8')
+    if re.search(r'project\(\s*ApexRelay\s+VERSION\s+"?\$\{APEX_RELAY_VERSION\}"?\s', text):
+        return 'ApexRelay', (Path(root) / 'VERSION').read_text(encoding='utf-8').strip()
     match = re.search(r'project\(\s*(\w+)\s+VERSION\s+(\d+\.\d+\.\d+)\b', text)
     require(match, f'Missing CMake project/version in {root}')
     return match.groups()
 
+def version_marker(project_id):
+    return 'VERSION' if project_id == 'apex.relay' else 'JSD_PROJECT.json'
+
 def source(root, project_id, expected=None):
     root = Path(root).resolve()
+    require(not (root / '.jsd-update-journal.json').exists(),
+            f'Incomplete update at {root}; restore the backup named in .jsd-update-journal.json first')
+    if project_id == 'apex.relay':
+        name, ver = cmake_identity(root)
+        require(name == PROJECTS[project_id], f'Wrong project at {root}; expected Apex Relay')
+        version(ver)
+        if expected:
+            require(ver == expected, f'Expected Apex Relay {expected}, found {ver}')
+        cmake = (root / 'CMakeLists.txt').read_text(encoding='utf-8')
+        requirement = re.search(r'\bENGINE_VERSION\s+STREQUAL\s+"(\d+\.\d+\.\d+)"', cmake)
+        require(requirement, f'Missing required JSD engine version at {root}')
+        return {'project_id': project_id, 'version': ver, 'cmake_project': name, 'engine_version': requirement[1]}
     meta = read_json(root / 'JSD_PROJECT.json')
     require(meta.get('format') == 'jsd-project' and meta.get('schema') == 1, f'Unsupported project identity: {root}')
     require(meta.get('project_id') == project_id and meta.get('kind') == 'source', f'Wrong project at {root}; expected {project_id}')
@@ -50,12 +71,11 @@ def source(root, project_id, expected=None):
         require(ver == expected, f'Expected {project_id} {expected}, found {ver}')
     if project_id == 'jsd.engine':
         for rel in ('include/jsd/engine.hpp', 'include/frontier/renderer.hpp'):
-            match = re.search(r'\bVersion\s*=\s*"([^"]+)"', (root / rel).read_text())
+            match = re.search(r'\bVersion\s*=\s*"([^"]+)"', (root / rel).read_text(encoding='utf-8'))
             require(match and match[1] == ver, f'Mixed public version: {rel}')
-        runtime = (root / 'src/runtime/runtime.cpp').read_text()
+        runtime = (root / 'src/runtime/runtime.cpp').read_text(encoding='utf-8')
         require(re.search(r'jsd_game_engine_version\s*\([^)]*\)\s*\{\s*return\s*"' + re.escape(ver) + r'"', runtime), 'Mixed runtime engine version')
     require(meta.get('api_version') == 1, f'Unsupported project API at {root}')
-    require(not (root / '.jsd-update-journal.json').exists(), f'Incomplete update at {root}; restore the backup named in .jsd-update-journal.json first')
     return meta
 
 def compatible(engine, editor):
@@ -69,7 +89,7 @@ def cache_values(build):
     path = Path(build) / 'CMakeCache.txt'
     result = {}
     if path.is_file():
-        for line in path.read_text(errors='replace').splitlines():
+        for line in path.read_text(encoding='utf-8', errors='replace').splitlines():
             match = re.match(r'([^/#][^:=]*):[^=]*=(.*)', line)
             if match:
                 result[match[1]] = match[2]
@@ -78,7 +98,13 @@ def cache_values(build):
 def no_symlinks(path):
     path = Path(os.path.abspath(path))
     for part in (path, *path.parents):
-        require(not part.is_symlink(), f'Symlink output/target is not allowed: {part}')
+        try:
+            info = part.lstat()
+        except FileNotFoundError:
+            continue
+        require(not stat.S_ISLNK(info.st_mode) and
+                getattr(info, 'st_reparse_tag', 0) != getattr(stat, 'IO_REPARSE_TAG_MOUNT_POINT', None),
+                f'Symlink or junction output/target is not allowed: {part}')
     return path
 
 def output_path(root, path):
@@ -165,12 +191,17 @@ def sdk(config_dir):
     require(meta.get('format') == 'jsd-install' and meta.get('project_id') == 'jsd.engine' and meta.get('kind') == 'sdk', f'Wrong SDK identity: {prefix}')
     require(meta.get('files'), 'SDK receipt has no fingerprints')
     essential = {'include/jsd/engine.hpp', 'include/frontier/renderer.hpp', 'lib/cmake/JSDGameEngine/JSDGameEngineConfig.cmake', 'lib/cmake/JSDGameEngine/JSDGameEngineConfigVersion.cmake', 'lib/libjsd-game-engine.so.' + meta['version']}
+    windows_sdk = 'bin/jsd-game-engine.dll' in meta['files']
+    if windows_sdk:
+        essential.discard('lib/libjsd-game-engine.so.' + meta['version'])
+        essential.update({'bin/jsd-game-engine.dll', 'lib/jsd-game-engine.lib'})
+        require({'bin/SDL2.dll', 'bin/SDL2d.dll'} & set(meta['files']), 'Missing assigned SDL2 runtime DLL')
     require(essential <= set(meta['files']), 'Incomplete SDK receipt: missing required engine files')
     for rel, sha in meta['files'].items():
         path = safe_file(prefix, rel)
         require(path.is_file() and digest(path) == sha, f'Incomplete or mixed SDK: {path}')
     links = meta.get('symlinks', {})
-    require({'lib/libjsd-game-engine.so', 'lib/libjsd-game-engine.so.0'} <= set(links), 'Missing SDK runtime library link fingerprints')
+    require(windows_sdk or {'lib/libjsd-game-engine.so', 'lib/libjsd-game-engine.so.0'} <= set(links), 'Missing SDK runtime library link fingerprints')
     for rel, target in links.items():
         path = prefix / rel
         safe_file(prefix, str(Path(rel).parent / '.guard-path-check'))
@@ -183,20 +214,73 @@ def safe_file(root, rel):
     require(Path(root).resolve() in path.resolve().parents, f'File escapes target: {rel}')
     return path
 
+def validate_windows_paths(paths):
+    """Check path components and directory spelling before creating an update."""
+    devices = {'CON', 'PRN', 'AUX', 'NUL', 'CONIN$', 'CONOUT$'}
+    devices.update(prefix + digit for prefix in ('COM', 'LPT') for digit in '123456789¹²³')
+    nodes = {}
+    for relative in sorted(paths):
+        parts = relative.split('/')
+        for index, part in enumerate(parts, 1):
+            require(part and not part.endswith((' ', '.')) and
+                    len(part.encode('utf-16-le')) <= 510 and
+                    not any(ord(char) < 32 or char in '<>:"\\|?*' for char in part) and
+                    part.split('.')[0].rstrip(' ').upper() not in devices,
+                    f'Invalid Windows update path: {relative}')
+            prefix = tuple(parts[:index])
+            key = tuple(piece.casefold() for piece in prefix)
+            node = (prefix, index == len(parts))
+            other = nodes.setdefault(key, node)
+            require(node == other, f'Windows update path collision: {"/".join(other[0])} and {"/".join(prefix)}')
+
+def source_files(root):
+    excluded = {'build', 'bin', 'lib', 'lib64', 'share', 'prebuild', 'prebuilds', 'prebuilt', 'prebuilts'}
+    result = {}
+    for directory, folders, files in os.walk(root):
+        parent = Path(directory)
+        parts = parent.relative_to(root).parts
+        def included(name):
+            if name == '.git' or name.startswith('.jsd-') or name == '__pycache__':
+                return False
+            if not parts:
+                return name not in excluded and not name.startswith('build-')
+            return not (parts == ('include',) and name in ('Jolt', 'SDL2'))
+        folders[:] = [name for name in folders if included(name)]
+        for name in (*folders, *(name for name in files if included(name))):
+            path = parent / name
+            info = path.lstat()
+            require(not stat.S_ISLNK(info.st_mode) and
+                    getattr(info, 'st_reparse_tag', 0) != getattr(stat, 'IO_REPARSE_TAG_MOUNT_POINT', None),
+                    f'Symlink or junction in source: {path}')
+            if stat.S_ISREG(info.st_mode):
+                result[path.relative_to(root).as_posix()] = path
+    return result
+
 @contextlib.contextmanager
 def operation_lock(root):
     # A persistent lock file avoids unlink/recreate races between concurrent operations.
     path = Path(root) / '.jsd-operation.lock'
     no_symlinks(path)
-    with path.open('a') as handle:
+    with path.open('a+b') as handle:
         try:
-            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        except BlockingIOError as error:
+            if os.name == 'nt':
+                handle.seek(0, 2)
+                if handle.tell() == 0:
+                    handle.write(b'\0'); handle.flush()
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as error:
             raise GuardError(f'Another build/update is using {root}') from error
         try:
             yield
         finally:
-            fcntl.flock(handle, fcntl.LOCK_UN)
+            if os.name == 'nt':
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+            else:
+                fcntl.flock(handle, fcntl.LOCK_UN)
 
 def record_build(root, build, meta):
     Path(build).mkdir(parents=True, exist_ok=True)
@@ -209,6 +293,8 @@ def receipt(root, prefix, meta):
     files = {}
     symlinks = {}
     patterns = ('lib/libjsd-game-engine*', 'lib/libSDL2*', 'lib/libJolt*', 'lib/cmake/JSDGameEngine/*', 'lib/cmake/SDL2/*', 'include/jsd/**/*', 'include/frontier/**/*', 'include/frontier-compat/**/*', 'include/Jolt/**/*', 'include/SDL2/**/*') if meta['project_id'] == 'jsd.engine' else ('bin/jsd-editor', 'lib/libjsd-game-engine*', 'lib/libSDL2*')
+    if meta['project_id'] == 'jsd.engine':
+        patterns += ('bin/jsd-*.dll', 'bin/SDL2*.dll', 'lib/jsd-*.lib', 'lib/SDL2*.lib', 'lib/Jolt*.lib')
     for pattern in patterns:
         for path in prefix.glob(pattern):
             if path.is_symlink():

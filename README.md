@@ -1,4 +1,4 @@
-# JSD Studio 1.1.2
+# JSD Studio 1.3.2
 
 A standalone native C++ 3D object/scene editor. Put `jsd-engine-editor` next to `3d-engine` (or `jsd-game-engine`). It links the engine for preview rendering, asset decoding and SI rigid-body simulation; the editor is a separate project, not an engine example or a web application.
 
@@ -17,9 +17,18 @@ From `jsd-engine-editor`:
 ./test.sh
 ```
 
-Use the engine with the preceding SI physics update and this package's output-framebuffer changes. All editor/engine/SDL/Jolt/UI dependencies are bundled source; builds do not fetch packages from the internet. Desktop Linux requires an OpenGL 3.3+ driver. `JSD_HEADLESS_ONLY=ON` enables software EGL validation where desktop development headers are unavailable; it is not the normal desktop build.
+JSD Studio 1.3.2 requires JSD Game Engine 0.5.59. All editor/engine/SDL/Jolt/UI dependencies are bundled source; builds do not fetch packages from the internet. Desktop Linux requires an OpenGL 3.3+ driver. `JSD_HEADLESS_ONLY=ON` enables software EGL validation where desktop development headers are unavailable; it is not the normal desktop build.
 
 `JSD_ENGINE_SOURCE_DIR` selects another source path. An existing **rebuilt** engine SDK can be used with `./build.sh release -DJSD_EDITOR_USE_INSTALLED_ENGINE=ON -DCMAKE_PREFIX_PATH=/path/to/engine-sdk`. The default builds the sibling engine directly in the editor's build tree. Build/run from arbitrary working directories is supported. `./build.sh clean` removes editor outputs and keeps source and authored projects. CMake 3.21+, a C++20 compiler and the engine's existing platform dependencies are required.
+
+On Windows, a Visual Studio x64 build uses the same engine source. Run `build.bat Release "-DJSD_ENGINE_SOURCE_DIR=D:/Projects/3d-engine"`. The editor executable and its matching engine and SDL DLLs are staged under `build/win/Release`. The workspace updater also sets the explicitly selected game folder for **File → Open Apex Relay car**.
+
+## Apex Relay car projects
+
+With the game and editor in the same parent folder, choose **File → Open Apex Relay car**.
+Save the opened project in place to see its mesh, material, transform and visibility edits
+in the running game. The game also reads projects from its packaged `assets/cars` folder
+when the source folder is absent.
 
 ## Preferences and camera navigation
 
@@ -73,7 +82,7 @@ This is an engine-focused polygon/object editor with working modeling, material,
 
 Preview physics uses fitted primitive proxies, not polygon collision meshes; static/kinematic/dynamic settings mirror the engine layer. Changing scale during a physics run does not resize its collider; restart preview after changing authored geometry/scale. Complex nonuniform parent transforms that require shear are rejected. Local lights use the engine's physical falloff; they do not add local shadow maps. Mirror/subdivision evaluation is bounded to keep modeling responsive. Edge IDs support up to 65,535 base vertices; vertex/face selection supports larger meshes. Default limits are 10,000 objects, eight million unique editable scene vertices and three subdivision levels; an individual evaluated mesh can reach its safety budget earlier. Large documents require more memory for undo (bounded to 64 snapshots/64 MiB plus the current gesture).
 
-See [validation](docs/VALIDATION.json), [architecture](docs/ARCHITECTURE.md) and [dependencies](docs/THIRD_PARTY.md). Validation here uses Linux/Mesa software GL; desktop GPU performance and Windows binaries are not claimed.
+See [validation](docs/VALIDATION.json), [architecture](docs/ARCHITECTURE.md) and [dependencies](docs/THIRD_PARTY.md). Linux validation uses Mesa software GL.
 
 ## CLI / repeatable checks
 
